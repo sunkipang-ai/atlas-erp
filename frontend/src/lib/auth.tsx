@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { api, setUnauthorizedHandler } from './api'
+import { api, ApiError, setUnauthorizedHandler } from './api'
 import type { User } from './types'
 
 interface AuthState {
@@ -33,7 +33,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(async () => {
-    await api('/api/auth/logout', { method: 'POST' }).catch(() => undefined)
+    try {
+      await api('/api/auth/logout', { method: 'POST' })
+    } catch (error) {
+      // A response can be lost after the server already removed the session.
+      try { setUser(await api<User>('/api/auth/me')) }
+      catch (checkError) {
+        if (checkError instanceof ApiError && checkError.status === 401) { setUser(null); return }
+      }
+      throw error
+    }
     setUser(null)
   }, [])
 

@@ -3,6 +3,8 @@ param([switch]$Headed)
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
-Push-Location frontend; npm run build; Pop-Location
+. (Join-Path $PSScriptRoot 'common.ps1')
+Push-Location frontend
+try { Invoke-AtlasCommand 'Frontend build' 'npm.cmd' @('run','build') } finally { Pop-Location }
 if ($Headed) { npx playwright test --headed } else { npx playwright test }
 exit $LASTEXITCODE

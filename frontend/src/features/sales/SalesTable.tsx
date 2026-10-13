@@ -108,10 +108,10 @@ export function SalesTable({ rows, sort, onSortChange, busy }: Props) {
   }
 
   return (
-    <table className="w-full table-fixed border-separate border-spacing-0 text-sm" data-testid="sales-table" aria-busy={busy}>
+    <table className="w-full table-fixed border-separate border-spacing-0 text-xs min-[1400px]:text-sm" data-testid="sales-table" aria-busy={busy}>
       <colgroup>
         {table.getAllLeafColumns().map((c) => (
-          <col key={c.id} style={{ width: c.columnDef.meta?.width }} />
+          <col key={c.id} style={{ width: c.columnDef.meta?.width ? `${c.columnDef.meta.width / 1168 * 100}%` : undefined }} />
         ))}
       </colgroup>
       <thead>
@@ -126,14 +126,14 @@ export function SalesTable({ rows, sort, onSortChange, busy }: Props) {
                   key={h.id}
                   scope="col"
                   aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}
-                  className="sticky top-0 z-10 border-b border-line-strong bg-subtle p-0 text-xs font-semibold text-ink-2"
+                  className="sticky top-0 z-10 border-b border-line-strong bg-subtle p-0 text-2xs min-[1400px]:text-xs font-semibold text-ink-2"
                 >
                   <button
                     type="button"
                     onClick={() => toggle(h.column.id)}
                     data-testid={`sort-${h.column.id}`}
                     className={cn(
-                      'flex h-9 w-full items-center gap-1 px-3 whitespace-nowrap hover:bg-navy-900/5',
+                      'flex h-9 w-full items-center gap-1 px-2 min-[1400px]:px-3 whitespace-nowrap hover:bg-navy-900/5',
                       align === 'right' && 'justify-end',
                       align === 'center' && 'justify-center',
                       sorted && 'text-brand-700',
@@ -164,7 +164,7 @@ export function SalesTable({ rows, sort, onSortChange, busy }: Props) {
                   key={cell.id}
                   data-col={cell.column.id}
                   className={cn(
-                    'h-9 truncate border-b border-line px-3 text-ink-2',
+                    'h-9 truncate border-b border-line px-2 min-[1400px]:px-3 text-ink-2',
                     align === 'right' && 'text-right',
                     align === 'center' && 'text-center',
                   )}

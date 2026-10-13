@@ -73,6 +73,8 @@ function UserMenu() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState<string | null>(null)
+  const [loggingOut, setLoggingOut] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -129,14 +131,23 @@ function UserMenu() {
             role="menuitem"
             className="flex w-full items-center gap-2 px-3.5 py-2.5 text-sm hover:bg-subtle"
             data-testid="logout"
+            disabled={loggingOut}
             onClick={async () => {
-              await logout()
-              navigate('/login', { replace: true })
+              if (loggingOut) return
+              setLoggingOut(true)
+              setLogoutError(null)
+              try {
+                await logout()
+                navigate('/login', { replace: true })
+              } catch (e) {
+                setLogoutError(`로그아웃하지 못했습니다. ${(e as Error).message} 다시 시도해 주세요.`)
+              } finally { setLoggingOut(false) }
             }}
           >
             <LogOut className="size-4 text-muted" />
-            로그아웃
+            {loggingOut ? '로그아웃 중…' : '로그아웃'}
           </button>
+          {logoutError && <p role="alert" data-testid="logout-error" className="px-3.5 pb-3 text-xs text-danger">{logoutError}</p>}
         </div>
       )}
     </div>

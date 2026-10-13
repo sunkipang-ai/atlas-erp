@@ -87,12 +87,25 @@ function SalesWorkspace({ meta }: { meta: FilterMeta }) {
   const [draft, setDraft] = useState<SalesFilters>(() => (applied ? pickFilters(applied) : emptyFilters(meta)))
   const [collapsed, setCollapsed] = useState(false)
   const [data, setData] = useState<SalesResponse | null>(null)
+  const [completed, setCompleted] = useState<SalesQuery | null>(null)
   const [state, setState] = useState<ResultState>('idle')
   const [error, setError] = useState<string | null>(null)
   const [searchSeq, setSearchSeq] = useState(0)
   const [exportState, setExportState] = useState<ExportState>({ state: 'idle' })
   const sourceRef = useRef<'search' | 'page' | 'restore'>('restore')
   const reqRef = useRef(0)
+  const requestActive = useRef(false)
+  const exportPending = useRef(false)
+
+  useEffect(() => () => { ++reqRef.current }, [])
+
+  function invalidate() {
+    ++reqRef.current
+    requestActive.current = false
+    setData(null)
+    setCompleted(null)
+    setExportState((s) => s.state === 'pending' ? s : { state: 'idle' })
+  }
 
   // URL이 바뀌면(뒤로가기 등) 입력 영역도 맞춘다
   useEffect(() => {
@@ -101,6 +114,9 @@ function SalesWorkspace({ meta }: { meta: FilterMeta }) {
 
   const run = useCallback(async (q: SalesQuery, source: string) => {
     const id = ++reqRef.current
+    requestActive.current = true
+    setData(null)
+    setCompleted(null)
     setState('loading')
     setError(null)
     const sp = toSearchParams(q, { paging: false })
@@ -111,16 +127,22 @@ function SalesWorkspace({ meta }: { meta: FilterMeta }) {
       const res = await api<SalesResponse>(`/api/sales?${sp}`)
       if (id !== reqRef.current) return
       setData(res)
+      setCompleted({ ...q, ...res.filters, division: res.filters.division ?? '',
+        branch: res.filters.branch ?? '', productGroup: res.filters.productGroup ?? '',
+        status: res.filters.status ?? '', page: res.page, pageSize: res.pageSize })
       setState(res.summary.count === 0 ? 'empty' : 'success')
       setSearchSeq((n) => n + 1)
     } catch (e) {
       if (id !== reqRef.current) return
       setError((e as Error).message)
       setState('error')
+    } finally {
+      if (id === reqRef.current) requestActive.current = false
     }
   }, [])
 
   useEffect(() => {
+    invalidate()
     if (!applied) {
       setData(null)
       setState('idle')
@@ -133,10 +155,13 @@ function SalesWorkspace({ meta }: { meta: FilterMeta }) {
     }
     void run(applied, sourceRef.current)
     sourceRef.current = 'restore'
+    return () => { ++reqRef.current }
   }, [applied, meta, run])
 
   function navigate(q: SalesQuery, source: 'search' | 'page') {
     sourceRef.current = source
+    invalidate()
+    requestActive.current = true
     // 클릭 즉시 로딩 상태로 바꿔서, 자동화 도구가 이전 결과를 새 결과로 오인하지 않게 한다
     setState('loading')
     setExportState((s) => (s.state === 'pending' ? s : { state: 'idle' }))
@@ -144,6 +169,7 @@ function SalesWorkspace({ meta }: { meta: FilterMeta }) {
   }
 
   function search() {
+    if (state === 'loading' || requestActive.current) return
     const q: SalesQuery = {
       ...draft,
       sort: applied?.sort ?? '-txDate',
@@ -164,21 +190,30 @@ function SalesWorkspace({ meta }: { meta: FilterMeta }) {
   }
 
   async function exportExcel() {
-    if (!applied || !data) return
+    if (!canExport || !completed || !data || exportPending.current) return
+    exportPending.current = true
+    const generation = reqRef.current
     setExportState({ state: 'pending' })
     try {
-      const sp = toSearchParams(applied, { paging: false })
+      const sp = toSearchParams(completed, { paging: false })
       const res = await downloadFile(`/api/sales/export?${sp}`)
-      setExportState({ state: 'done', filename: res.filename, rowCount: res.rowCount, exportId: res.exportId })
+      if (generation === reqRef.current)
+        setExportState({ state: 'done', filename: res.filename, rowCount: res.rowCount, exportId: res.exportId })
+      else setExportState({ state: 'idle' })
     } catch (e) {
-      setExportState({ state: 'error', message: (e as Error).message })
+      if (generation === reqRef.current) setExportState({ state: 'error', message: (e as Error).message })
+      else setExportState({ state: 'idle' })
+    } finally {
+      exportPending.current = false
     }
   }
 
   const dirty = !!applied && !sameFilters(draft, pickFilters(applied))
-  const summaryText = applied ? describe(applied, meta) : null
+  const summaryText = completed ? describe(completed, meta) : null
   const busy = state === 'loading'
-  const canExport = (state === 'success' || (busy && !!data?.summary.count)) && !dirty && exportState.state !== 'pending'
+  const canExport = state === 'success' && !!data?.summary.count && !!completed && !!applied
+    && sameFilters(draft, completed) && sameFilters(applied, completed)
+    && applied.sort === completed.sort && !dirty && exportState.state !== 'pending'
 
   return (
     <>
@@ -196,7 +231,7 @@ function SalesWorkspace({ meta }: { meta: FilterMeta }) {
       />
 
       <div className="flex flex-1 flex-col gap-4 p-6">
-        <SummaryStrip data={state === 'success' || state === 'empty' || busy ? data : null} />
+        <SummaryStrip data={state === 'success' || state === 'empty' ? data : null} />
 
         <section
           className="flex flex-col rounded-lg border border-line bg-surface shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
@@ -206,7 +241,7 @@ function SalesWorkspace({ meta }: { meta: FilterMeta }) {
           data-search-seq={searchSeq}
           data-query-id={data?.queryId ?? ''}
         >
-          <div className="flex h-13 items-center gap-3 border-b border-line px-4">
+          <div className="flex min-h-13 flex-wrap items-center gap-3 border-b border-line px-4 py-2">
             <h2 className="text-sm font-semibold text-ink">
               매출 거래{' '}
               <span className="num font-normal text-muted" data-testid="results-count" data-value={data?.summary.count ?? 0}>
@@ -214,7 +249,7 @@ function SalesWorkspace({ meta }: { meta: FilterMeta }) {
               </span>
             </h2>
             {summaryText && state !== 'idle' && (
-              <span className="truncate text-xs text-faint" title={summaryText}>
+              <span className="min-w-0 flex-1 truncate text-xs text-faint" title={summaryText}>
                 {summaryText}
               </span>
             )}
@@ -229,7 +264,7 @@ function SalesWorkspace({ meta }: { meta: FilterMeta }) {
                       ? `조회 오류: ${error}`
                       : ''}
             </span>
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               {state !== 'idle' && data?.executedAt && (
                 <span className="text-2xs text-faint" data-testid="results-executed-at">
                   조회 시각 {data.executedAt.replace('T', ' ')}
@@ -255,31 +290,22 @@ function SalesWorkspace({ meta }: { meta: FilterMeta }) {
           <ExportNotice state={exportState} onClose={() => setExportState({ state: 'idle' })} />
 
           <div className="relative min-h-[360px] flex-1">
+            {state === 'loading' && <p className="px-4 pt-3 text-xs text-muted" role="status" data-testid="results-loading">새 조회 결과를 확인하고 있습니다. 완료 전에는 다운로드할 수 없습니다.</p>}
             {state === 'idle' && <IdlePanel />}
-            {state === 'loading' && !data && <SkeletonRows />}
+            {state === 'loading' && <SkeletonRows />}
             {state === 'error' && <ErrorPanel message={error ?? '알 수 없는 오류'} onRetry={() => applied && run(applied, 'search')} />}
             {state === 'empty' && <EmptyPanel onReset={() => { reset(); setCollapsed(false) }} />}
-            {(state === 'success' || (state === 'loading' && data && data.rows.length > 0)) && data && (
-              <>
+            {state === 'success' && data && (
                 <SalesTable
                   rows={data.rows}
-                  sort={applied?.sort ?? '-txDate'}
+                  sort={completed?.sort ?? '-txDate'}
                   busy={busy}
                   onSortChange={(sort) => applied && navigate({ ...applied, sort, page: 1 }, 'page')}
                 />
-                {busy && (
-                  <div className="absolute inset-x-0 top-9 flex justify-center pt-16" data-testid="results-loading">
-                    <span className="flex items-center gap-2 rounded-md bg-surface px-3 py-2 text-xs text-muted shadow ring-1 ring-line">
-                      <Loader2 className="allow-spin size-4 text-brand-600" /> 조회 중…
-                    </span>
-                  </div>
-                )}
-              </>
             )}
-            {state === 'loading' && data && data.rows.length === 0 && <SkeletonRows />}
           </div>
 
-          {data && (state === 'success' || (busy && data.rows.length > 0)) && (
+          {data && state === 'success' && (
             <Pagination
               page={data.page}
               pageCount={data.pageCount}
@@ -320,7 +346,7 @@ function SummaryStrip({ data }: { data: SalesResponse | null }) {
     { id: 'results-total-return', label: '반품 금액', value: s?.returnAmount, unit: '원' },
   ]
   return (
-    <div className="grid grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.35fr)] gap-3" data-testid="summary-strip">
+    <div className="grid grid-cols-3 min-[1400px]:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.35fr)] gap-3" data-testid="summary-strip">
       {items.map((it) => (
         <div key={it.id} className="rounded-lg border border-line bg-surface px-4 py-3">
           <div className="text-2xs font-medium text-muted">{it.label}</div>

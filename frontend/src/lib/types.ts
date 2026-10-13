@@ -52,6 +52,8 @@ export interface SalesSummary {
 }
 
 export interface SalesResponse {
+  filters: { from: string; to: string; division: string | null; branch: string | null;
+    productGroup: string | null; status: string | null; sort: string }
   queryId: string
   page: number
   pageSize: number

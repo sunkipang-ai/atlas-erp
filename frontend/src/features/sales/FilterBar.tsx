@@ -76,7 +76,7 @@ export function FilterBar({
         </div>
       ) : (
         <form onSubmit={submit} noValidate className="px-6 pt-4 pb-4" data-testid="filter-form">
-          <div className="grid grid-cols-[repeat(2,minmax(150px,1fr))_repeat(4,minmax(150px,1.15fr))_auto] items-end gap-x-3 gap-y-3">
+          <div className="grid grid-cols-3 min-[1400px]:grid-cols-[repeat(6,minmax(0,1fr))_auto] items-end gap-x-3 gap-y-3">
             <Field label="조회 시작일" htmlFor="filter-date-from" required>
               <Input
                 id="filter-date-from"
@@ -171,7 +171,7 @@ export function FilterBar({
                 ))}
               </Select>
             </Field>
-            <div className="flex gap-2">
+            <div className="col-span-3 flex justify-end gap-2 min-[1400px]:col-span-1">
               <Button onClick={onReset} data-testid="filter-reset" aria-label="검색 조건 초기화">
                 <RotateCcw /> 초기화
               </Button>
