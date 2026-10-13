@@ -1,0 +1,15 @@
+{
+  "name": "atlas-erp",
+  "private": true,
+  "version": "1.0.0",
+  "description": "ATLAS ERP - 기업 업무 자동화 교육용 가상 ERP",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "report": "playwright show-report e2e/playwright-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.0",
+    "exceljs": "^4.4.0"
+  }
+}

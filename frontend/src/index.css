@@ -1,0 +1,87 @@
+@import 'pretendard/dist/web/variable/pretendardvariable.css';
+@import 'tailwindcss';
+
+/* ATLAS ERP 디자인 토큰 */
+@theme {
+  --font-sans: 'Pretendard Variable', Pretendard, -apple-system, 'Segoe UI', 'Malgun Gothic', sans-serif;
+
+  --color-navy-950: #071428;
+  --color-navy-900: #0b1f3a;
+  --color-navy-800: #132c50;
+  --color-navy-700: #1d3b66;
+
+  --color-brand-50: #eef4ff;
+  --color-brand-100: #dbe7ff;
+  --color-brand-200: #b9d0ff;
+  --color-brand-500: #2f6ee6;
+  --color-brand-600: #1f5fd6;
+  --color-brand-700: #174bb0;
+
+  --color-canvas: #f3f5f8;
+  --color-surface: #ffffff;
+  --color-subtle: #f7f9fb;
+  --color-line: #dde2e9;
+  --color-line-strong: #c5cdd8;
+
+  --color-ink: #17212f;
+  --color-ink-2: #3a4757;
+  --color-muted: #5f6e80;
+  --color-faint: #8794a5;
+
+  --color-ok: #1e7f4f;
+  --color-ok-bg: #e7f5ed;
+  --color-void: #5b6573;
+  --color-void-bg: #eef0f3;
+  --color-warn: #b8460b;
+  --color-warn-bg: #fdf0e7;
+  --color-danger: #c8102e;
+  --color-danger-bg: #fdecee;
+
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans text-sm antialiased;
+    font-feature-settings: 'ss06';
+  }
+  ::selection {
+    @apply bg-brand-100;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 1px;
+  }
+}
+
+/* 자동화 안정성을 위해 전환 효과를 최소화 */
+*,
+*::before,
+*::after {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+}
+.allow-spin {
+  animation: spin 0.9s linear infinite !important;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 네이티브 date input 아이콘 정렬 */
+input[type='date']::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
+}
